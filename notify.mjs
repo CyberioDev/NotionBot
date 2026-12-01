@@ -3,7 +3,7 @@
 //
 // MODE=watch  (every 10 min): posts new tasks and property changes.
 //   ✅ Done · 🚧 Started · ↩️ Moved back · 👤 Reassigned · 📅 Due changed · ✏️ Updated
-// MODE=digest (weekday mornings): one summary of overdue / due today / due this week / in progress.
+// MODE=digest (every day, 22:00 Seoul): one summary of overdue / due today / due this week / in progress.
 //
 // Watch mode keeps an encrypted snapshot of the board in the Actions cache. The first
 // run (or a run after the cache is lost) only takes the snapshot and posts nothing.
