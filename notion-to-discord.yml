@@ -1,0 +1,75 @@
+name: Company Tasks → Discord
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # watch: new tasks + changes, every 10 min
+    - cron: '0 13 * * *'      # digest: every day 22:00 Seoul time (13:00 UTC)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'What to run'
+        type: choice
+        options: [watch, digest]
+        default: watch
+
+permissions:
+  contents: read
+  actions: write   # cache cleanup + keep-alive
+
+concurrency:
+  group: notion-to-discord-${{ github.event.schedule == '0 13 * * *' && 'digest' || inputs.mode || 'watch' }}
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ github.event.schedule == '0 13 * * *' && 'digest' || inputs.mode || 'watch' }}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore snapshot
+        if: env.MODE == 'watch'
+        uses: actions/cache/restore@v4
+        with:
+          path: .state
+          key: notion-state-${{ github.run_id }}
+          restore-keys: notion-state-
+
+      - name: Run (${{ env.MODE }})
+        run: node notify.mjs
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_MENTIONS: ${{ vars.DISCORD_MENTIONS }}
+          DISCORD_USERNAME: ${{ vars.DISCORD_USERNAME }}
+
+      - name: Save snapshot
+        if: always() && env.MODE == 'watch' && hashFiles('.state/state.enc') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .state
+          key: notion-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Delete old snapshots
+        if: always() && env.MODE == 'watch'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --key notion-state- --sort created_at --order desc --limit 100 --json id --jq '.[5:][].id' \
+            | xargs -r -n1 gh cache delete
+
+      # Public repos: GitHub pauses scheduled workflows after 60 days with no activity.
+      - name: Keep schedule alive
+        if: github.event_name == 'schedule' && env.MODE == 'digest'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/notion-to-discord.yml/enable"
