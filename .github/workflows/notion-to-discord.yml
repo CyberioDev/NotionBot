@@ -1,9 +1,8 @@
 name: Company Tasks → Discord
 
 on:
-  schedule:
-    - cron: '*/10 * * * *'   # watch: new tasks + changes, every 10 min
-    - cron: '0 13 * * *'      # digest: every day 22:00 Seoul time (13:00 UTC)
+  # Schedule turned off: the bot now runs on the eduline-forms Cloudflare Worker (every minute + 22:00 digest).
+  # Manual runs still work from the Actions tab.
   workflow_dispatch:
     inputs:
       mode:
